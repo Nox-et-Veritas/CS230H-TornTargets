@@ -22,6 +22,28 @@ struct Faction<'state_lifetime> {
     leader: &'state_lifetime mut Attacker<'state_lifetime>,
 }
 
+#[derive(Debug)]
+struct Target {
+    id: i32,
+}
+
+#[derive(Debug)]
+struct TargetNode<Target> {
+    target: Target,
+    next: Option<Box<TargetNode<Target>>>,
+}
+
+#[derive(Debug)]
+pub struct LinkedTargetList<Target> {
+    head: Option<Box<TargetNode<Target>>>,
+}
+
+#[derive(Debug)]
+struct TargetList<'target_lifetime> {
+    target: &'target_lifetime Target,
+    next: Option<&'target_lifetime mut TargetList<'target_lifetime>>,
+}
+
 /// gets the state bits from index start_bit to index end_bit INCLUSIVE
 fn get_state_bits(state: &u128, start_bit: u32, end_bit: u32) -> u128{
     let mask_size = end_bit - start_bit + 1;
@@ -85,7 +107,6 @@ fn increase_state_attacks_by(state: &mut u128, delta_attacks: u128) -> () {
 fn decrease_state_attacks_by(state: &mut u128, delta_attacks: u128) -> () {
     set_state_bits(state, 97, 109, get_state_attacks(state) - delta_attacks);
 }
-
 
 /// generates a random string in the format of a Torn API key for testing purposes
 fn generate_random_api_key() -> String {
@@ -188,32 +209,71 @@ impl<'state_lifetime> Faction<'state_lifetime> {
     }
 }
 
-fn main() {
-    let mut attacker_1_state = generate_random_initial_state();
-    let mut attacker_2_state = generate_random_initial_state();
-    
-    
-    {
-        let mut attacker_1 = Attacker::create_attacker_with_state(&mut attacker_1_state);
-        println!("Attacker 1 Stored Key: {}", attacker_1.get_api_key());
-        let mut attacker_2 = Attacker::create_attacker_with_state(&mut attacker_2_state);
-        println!("Attacker 1 Stored Key: {}", attacker_2.get_api_key());
-        
-        println!("Attacker 1 status as binary: {:b}", attacker_1.get_state());
-        println!("Attacker 2 status as binary: {:b}", attacker_2.get_state());        
-
-        println!("Attacker 1 status as u128: {attacker_1:?}");
-        println!("Attacker 2 status as u128: {attacker_2:?}");
-        
-        println!("Attacker 1 Attacks: {}", attacker_1.get_attacks());
-        println!("Attacker 2 Attacks: {}", attacker_2.get_attacks());
-        let faction_1: Faction;
-        let faction_2: Faction;
-        {
-            faction_1 = Faction::create_faction_shell_with_attacker(&mut attacker_1);
-            faction_2 = Faction::create_faction_shell_with_attacker(&mut attacker_2);
+impl<Target> LinkedTargetList<Target> {
+    pub fn new() -> Self {
+        Self { 
+            head: None, 
         }
-        println!("Does Faction_1 have more attacks than Faction_2? {}", faction_1.has_more_attacks_than(&faction_2));
     }
-    
+
+    pub fn add(&mut self, target: Target) {
+        let new_target_node = Box::new(TargetNode {
+            target,
+            next: None,
+        });
+
+        let mut current = &mut self.head;
+
+        while let Some(next_target_node) = current {
+            current = &mut next_target_node.next;
+        }
+
+        *current = Some(new_target_node);
+    }
 }
+
+impl<Target> Drop for LinkedTargetList<Target> {
+    fn drop(&mut self) {
+        let mut current = self.head.take();
+
+        while let Some(mut boxed_target_node) = current {
+            current = boxed_target_node.next.take();
+        }
+    }
+}
+
+fn main() {
+    let mut target_linked_list: LinkedTargetList<Target> = LinkedTargetList::new();
+
+    target_linked_list.add(Target { id: 1348 } );
+    target_linked_list.add(Target { id: 1104 } );
+    target_linked_list.add(Target { id: 1108 } );
+
+    println!("{:#?}", target_linked_list);
+
+    // Topic 3 main() code:
+
+    // let mut attacker_1_state = generate_random_initial_state();
+    // let mut attacker_2_state = generate_random_initial_state();
+    // 
+    // let faction_1: Faction;
+    // let faction_2: Faction;
+    // let mut attacker_1 = Attacker::create_attacker_with_state(&mut attacker_1_state);
+    // println!("Attacker 1 Stored Key: {}", attacker_1.get_api_key());
+    // let mut attacker_2 = Attacker::create_attacker_with_state(&mut attacker_2_state);
+    // println!("Attacker 1 Stored Key: {}", attacker_2.get_api_key());
+    // 
+    // println!("Attacker 1 status as binary: {:b}", attacker_1.get_state());
+    // println!("Attacker 2 status as binary: {:b}", attacker_2.get_state());        
+    //
+    // println!("Attacker 1 status as u128: {attacker_1:?}");
+    // println!("Attacker 2 status as u128: {attacker_2:?}");
+    // 
+    // println!("Attacker 1 Attacks: {}", attacker_1.get_attacks());
+    // println!("Attacker 2 Attacks: {}", attacker_2.get_attacks());
+    // 
+    // faction_1 = Faction::create_faction_shell_with_attacker(&mut attacker_1);
+    // faction_2 = Faction::create_faction_shell_with_attacker(&mut attacker_2);
+    // 
+    // println!("Does Faction_1 have more attacks than Faction_2? {}", faction_1.has_more_attacks_than(&faction_2));
+} 
