@@ -1,4 +1,7 @@
 #![allow(dead_code)]
+use std::sync::{Arc, Mutex}; 
+use std::thread; 
+use std::time::Duration;
 
 // looked this up, used in generate_random_api_key()
 use rand::RngExt;
@@ -90,22 +93,22 @@ fn set_state_bits(state: &mut u128, start_bit: u32, end_bit:u32, data: u128) -> 
 
 /// sets API key to given API key
 fn set_state_api_key(state: &mut u128, api_key: u128) -> () {
-    set_state_bits(state, 1, 97, api_key);
+    set_state_bits(state, 1, 96, api_key);
 }
 
 /// sets number of attacks to given attacks
 fn set_state_attacks(state: &mut u128, num_attacks: u128) -> () {
-    set_state_bits(state, 97, 109, num_attacks);
+    set_state_bits(state, 97, 108, num_attacks);
 }
 
 /// increases state attacks by given number
 fn increase_state_attacks_by(state: &mut u128, delta_attacks: u128) -> () {
-    set_state_bits(state, 97, 109, get_state_attacks(state) + delta_attacks);
+    set_state_bits(state, 97, 108, get_state_attacks(state) + delta_attacks);
 }
 
 /// decreases state attacks by given number
 fn decrease_state_attacks_by(state: &mut u128, delta_attacks: u128) -> () {
-    set_state_bits(state, 97, 109, get_state_attacks(state) - delta_attacks);
+    set_state_bits(state, 97, 108, get_state_attacks(state) - delta_attacks);
 }
 
 /// generates a random string in the format of a Torn API key for testing purposes
@@ -244,12 +247,44 @@ impl<Target> Drop for LinkedTargetList<Target> {
 
 fn main() {
     let mut target_linked_list: LinkedTargetList<Target> = LinkedTargetList::new();
-
     target_linked_list.add(Target { id: 1348 } );
     target_linked_list.add(Target { id: 1104 } );
     target_linked_list.add(Target { id: 1108 } );
+    let shared_target_linked_list = Arc::new(Mutex::new(target_linked_list));
+    
+    let mut handles = vec![];
+    let mut rng = rand::rng();
 
-    println!("{:#?}", target_linked_list);
+    for handle_index in 0..5 {
+        let random_sleep_duration_seconds = rng.random_range(0..5);
+        let random_sleep_duration = Duration::from_secs(random_sleep_duration_seconds);
+
+        let target_linked_list = Arc::clone(&shared_target_linked_list);
+        let handle = thread::spawn(move || {
+            // each thread sleeps for random number of seconds between 0 to 5     
+            thread::sleep(random_sleep_duration);
+        
+            let mut target_ll = target_linked_list.lock().unwrap();
+            target_ll.add(Target {id: handle_index});
+        });
+        handles.push(handle);
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+
+    println!("{:#?}", shared_target_linked_list);
+    
+    // Topic 4 main() code:
+
+    // let mut target_linked_list: LinkedTargetList<Target> = LinkedTargetList::new();
+    // 
+    // target_linked_list.add(Target { id: 1348 } );
+    // target_linked_list.add(Target { id: 1104 } );
+    // target_linked_list.add(Target { id: 1108 } );
+    // 
+    // println!("{:#?}", target_linked_list);
 
     // Topic 3 main() code:
 
